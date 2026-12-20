@@ -1,0 +1,129 @@
+\documentclass{zhvt-classic}
+
+% ★ 2026-12-20：版框宫墙红 #9A2E2E（沿用《孟子》v5 / 四书 / 大学 系列定稿外观）
+% cls 的 grid color 走 expl3 draw 的 \color_stroke:n，需 xcolor + expl3 双注册
+\usepackage{xcolor}
+\definecolor{gongqianghong}{HTML}{9A2E2E}
+\ExplSyntaxOn
+\color_set:nnn { gongqianghong } { HTML } { 9A2E2E }
+\ExplSyntaxOff
+
+\zhvtset{
+  grid color       = gongqianghong,
+  main font        = GenRyuMin2TW-SB,
+  main font path   = C:/Users/Administrator/texmf/fonts/opentype/public/GenRyuMin2TW/,
+  jiazhu font      = GenRyuMin2TW-M,
+  jiazhu font path = C:/Users/Administrator/texmf/fonts/opentype/public/GenRyuMin2TW/,
+  % 页码框 4 字：各册独立页码，最长「三百七十三」5 字，qiji 16pt 实宽 92.3pt < 108.9pt
+  shukou page number chars = 4,
+  % 书名框 3 字（留空）、chapter 框 27.2×(21-3-4-3)=299.4pt：
+  % 容「徐霞客遊記」5 字 + \quad + 最长篇名 7 字（qiji 18pt 实际渲染宽 272.6pt）
+  shukou title chars = 3,
+}
+
+% ★ 书口文字专用 qiji-combo.ttf（纯横排字体，须显式注入竖排 feature，
+%   \defaultCJKfontfeatures 只作用于 \setCJKmainfont，对 \newCJKfontfamily 无效）
+\newCJKfontfamily\qijifont[Path=C:/Users/Administrator/Desktop/LaTex/fonts/, Extension=.ttf, RawFeature={vertical:+vert:+vhal}]{qiji-combo}
+
+\title{徐霞客遊記}[徐霞客遊記　總目][2.2]
+\author{明·徐霞客　著}
+\maker{闲叟漫記·重製}
+
+\ExplSyntaxOn
+\AtBeginDocument{
+  \dim_set:Nn \l__zhvt_shukou_chapter_title_start_dim
+    { \l__zhvt_shukou_title_height_dim + \l__zhvt_font_size_dim * 2 }
+  \dim_set:Nn \l__zhvt_shukou_page_number_start_dim
+    { \l__zhvt_shukou_chapter_title_start_dim + \l__zhvt_shukou_chapter_title_height_dim }
+}
+\ExplSyntaxOff
+
+% ★ 书口居中修正（2026-12-20，修「书名+卷次名超长溢出」）
+%   qiji-combo 为纯横排字体，注入竖排 feature 后 PDF 实际字距 = 1.194em，
+%   而 TeX 盒按 0.868em 计；原 \hfil 会低估内容宽，把整串文字推向右并压过页码分割线。
+%   实测：18pt 每字实距 21.49pt、16pt 每字实距 19.10pt。
+%   解法：按实际字数算「固定左偏移 + 右侧 \hfil」，不用 \hfil 自动居中；
+%   常数 42.0 / 19.4 为 flowfram 外层盒偏移的实测补偿（本机 cls/字体定稿值）。
+\ExplSyntaxOn
+\int_new:N \l__xxk_ch_n_int
+\dim_new:N \l__xxk_ch_off_dim
+\tl_new:N \l__xxk_pg_tl
+\int_new:N \l__xxk_pg_n_int
+\dim_new:N \l__xxk_pg_off_dim
+\cs_new_protected:Npn \__xxk_set_chapter_offset: {
+  \int_set:Nn \l__xxk_ch_n_int
+    { \str_count:N \l__zhvt_title_str + \tl_count:N \l__zhvt_chapter_title_tl }
+  \dim_set:Nn \l__xxk_ch_off_dim
+    { \fp_to_dim:n { ( \dim_to_fp:n { \l__zhvt_shukou_chapter_title_height_dim }
+                     - \l__xxk_ch_n_int * 21.49 - 42.0 ) / 2 } }
+}
+\cs_new_protected:Npn \__xxk_set_page_offset: {
+  \tl_set:Nx \l__xxk_pg_tl { \zhnum { page } }
+  \int_set:Nn \l__xxk_pg_n_int { \tl_count:N \l__xxk_pg_tl }
+  \dim_set:Nn \l__xxk_pg_off_dim
+    { \fp_to_dim:n { ( \dim_to_fp:n { \l__zhvt_shukou_page_number_height_dim }
+                     - \l__xxk_pg_n_int * 19.10 - 19.4 ) / 2 } }
+}
+\ExplSyntaxOff
+
+\begin{document}
+% 缺字符号「□」按 CJK 字符类处理，走源明体（否则会报 Missing character）
+\xeCJKDeclareCharClass{CJK}{"25A1}
+
+% 篇题命令：#1=书口篇名 #2=正文卷名（独占一列，目录补至 7 字符位对齐页码起点）
+\ExplSyntaxOn
+\NewDocumentCommand { \juan } { mm } {
+	\clearpage
+	\tl_set:Nn \l__zhvt_chapter_title_tl { #1 }
+	\tl_set:Nn \l_tmpa_tl { #2 }
+	\tl_set_eq:NN \l_tmpc_tl \l_tmpa_tl
+	\int_step_inline:nn { 7 - \str_count:n { #2 } }
+	  { \tl_put_right:Nn \l_tmpc_tl { 　 } }
+	\tl_set:Nx \l_tmpb_tl { \zhnum { page } }
+	\tl_put_left:Nn \l_tmpb_tl { \hspace { 4em } }
+	\tl_put_left:Nn \l_tmpb_tl { \l_tmpc_tl }
+	\tl_put_left:Nn \l_tmpb_tl { \par \hspace { 3.5em } }
+	\addtocontents { toc } { \l_tmpb_tl }
+	\skip_horizontal:n { \l__zhvt_font_size_dim * 4 }
+	\l_tmpa_tl
+	\par
+	\thispagestyle { empty }
+}
+
+% ★ 书口内容覆写（zhvt-shukou-fontcolor 技能定稿结构 + 2026-12-20 居中修正）
+%   书名 5 字 + \quad + 最长篇名 7 字，qiji 18pt 实宽 272.6pt < chapter 框 299.4pt
+%   上下居中靠 \vbox{\vskip} 锁中轴；书口纵向居中靠按字数算的固定左偏移
+\cs_set_protected:Npn \__zhvt_set_shukou_content: {
+	\setstaticcontents * { title } { }
+	\setdynamiccontents * { chapter }
+	{ \vbox { \vskip 12pt
+		\__xxk_set_chapter_offset:
+		\hbox to \l__zhvt_shukou_chapter_title_height_dim
+		{ \hskip \l__xxk_ch_off_dim \color{gongqianghong}\qijifont\fontsize{18pt}{18pt}\selectfont
+		  \l__zhvt_title_str \quad \l__zhvt_chapter_title_tl \hfil } } }
+	\setdynamiccontents * { page~number }
+	{ \vbox { \vskip 9.2pt
+		\__xxk_set_page_offset:
+		\hbox to \l__zhvt_shukou_page_number_height_dim
+		{ \hskip \l__xxk_pg_off_dim \color{gongqianghong}\qijifont\fontsize{16pt}{16pt}\selectfont
+		  \zhnum { page } \hfil } } }
+}
+\__zhvt_set_shukou_content:
+\ExplSyntaxOff
+
+\maketitle
+
+
+% 总目：46 篇逐篇列目 + 册次。
+% ★ 不用 \@starttoc（会先 \@input 再 \openout 截断同名 .toc，第二遍目录消失），
+%   改为预生成 mulu.toc + \RenewDocumentCommand\tableofcontents 直接 \input（史记总目路线）。
+\RenewDocumentCommand \tableofcontents { } {
+  \clearpage
+  目錄
+  \input{mulu.toc}
+  \clearpage
+}
+
+\tableofcontents
+
+\end{document}
